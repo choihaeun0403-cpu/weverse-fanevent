@@ -1,487 +1,416 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>선착순 팬이벤트 서버 지연 체크</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>선착순 팬이벤트 지연 체크</title>
   <style>
     :root {
-      --bg: #0b1120;
-      --card: #131c31;
-      --panel: #090e1a;
+      --bg: #0f172a;
+      --card: #1e293b;
       --text: #f8fafc;
       --muted: #94a3b8;
-      --accent: #00e5d4;
-      --accent-dark: #00b8ab;
-      --good: #22c55e;
-      --warn: #eab308;
-      --bad: #f43f5e;
-      --border: #24324d;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --red: #ef4444;
+      --accent: #38bdf8;
+      --border: #334155;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    * { box-sizing: border-box; }
     body {
-      background-color: var(--bg);
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      background: var(--bg);
       color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 18px;
+      line-height: 1.5;
     }
     .wrap {
-      width: 100%;
-      max-width: 560px;
-      background-color: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 24px;
-      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
-    }
-    .top-bar {
+      max-width: 540px;
+      margin: 0 auto;
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 6px;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
     }
     h1 {
       font-size: 1.25rem;
-      color: var(--accent);
-      letter-spacing: -0.02em;
-    }
-    .clock-pill {
-      background-color: var(--panel);
-      border: 1px solid var(--border);
-      padding: 6px 10px;
-      border-radius: 999px;
-      font-family: monospace;
-      font-size: 0.85rem;
-      color: #e2e8f0;
-      white-space: nowrap;
+      margin: 0 0 4px 0;
     }
     .sub {
-      font-size: 0.84rem;
       color: var(--muted);
-      margin-bottom: 18px;
-      line-height: 1.45;
+      font-size: 0.85rem;
+      margin: 0;
     }
-    .controls {
-      display: grid;
-      grid-template-columns: 1.4fr 1fr;
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: 10px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
-    label {
-      display: block;
-      font-size: 0.76rem;
+    .badge {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      background: #334155;
+    }
+    .badge.green { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid #22c55e; }
+    .badge.yellow { background: rgba(234, 179, 8, 0.2); color: #facc15; border: 1px solid #eab308; }
+    .badge.red { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; }
+    .big-num {
+      font-size: 2.2rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .big-sub {
       color: var(--muted);
-      margin-bottom: 5px;
-    }
-    select, input {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background-color: var(--panel);
-      color: var(--text);
       font-size: 0.9rem;
     }
-    .btn-group {
-      display: grid;
-      grid-template-columns: 2fr 1fr 1fr;
+    .clock {
+      font-variant-numeric: tabular-nums;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .btn-row {
+      display: flex;
       gap: 8px;
-      margin-bottom: 18px;
+      margin-top: 12px;
     }
     button {
-      padding: 11px 12px;
-      border-radius: 10px;
+      flex: 1;
+      padding: 12px 14px;
       border: none;
+      border-radius: 12px;
+      font-size: 0.95rem;
       font-weight: 700;
-      font-size: 0.9rem;
       cursor: pointer;
-      transition: transform 0.05s ease, opacity 0.15s ease, background 0.15s ease;
+      color: #0f172a;
+      background: var(--accent);
     }
-    button:active { transform: scale(0.99); }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    #startBtn { background-color: var(--accent); color: #061018; }
-    #startBtn:hover:not(:disabled) { background-color: var(--accent-dark); }
-    #stopBtn { background-color: #27354f; color: var(--text); }
-    #resetBtn { background-color: #1c263b; color: var(--muted); border: 1px solid var(--border); }
-
-    .hero-box {
-      background-color: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-      margin-bottom: 14px;
-      text-align: center;
+    button.secondary {
+      background: #334155;
+      color: var(--text);
     }
-    .rtt-display {
-      font-size: 2.8rem;
-      font-weight: 800;
-      line-height: 1.1;
-      font-variant-numeric: tabular-nums;
+    button.apply-btn {
+      background: #22c55e;
+      color: #052e16;
+      font-size: 1.05rem;
+      padding: 14px;
     }
-    .rtt-unit { font-size: 1.05rem; color: var(--muted); margin-left: 4px; font-weight: 600; }
-    .verdict {
-      margin-top: 10px;
-      display: inline-block;
-      padding: 5px 12px;
-      border-radius: 999px;
-      font-size: 0.82rem;
-      font-weight: 700;
-      background-color: #1a253b;
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .seg {
+      display: flex;
+      background: #0f172a;
+      border-radius: 10px;
+      padding: 4px;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+    .seg button {
+      background: transparent;
       color: var(--muted);
+      padding: 8px;
+      font-size: 0.9rem;
     }
-
-    .chart-box {
-      background-color: var(--panel);
+    .seg button.active {
+      background: #334155;
+      color: var(--text);
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+    .compare-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .mini-box {
+      background: #0f172a;
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 10px 12px;
-      margin-bottom: 14px;
     }
-    .chart-header {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.75rem;
+    .mini-title {
+      font-size: 0.8rem;
       color: var(--muted);
-      margin-bottom: 6px;
+    }
+    .mini-val {
+      font-size: 1.15rem;
+      font-weight: 800;
+      margin-top: 2px;
     }
     canvas {
       width: 100%;
-      height: 84px;
-      display: block;
-      border-radius: 6px;
-    }
-
-    .metrics {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-    .metric {
-      background-color: var(--panel);
-      border: 1px solid var(--border);
+      height: 110px;
+      background: #0f172a;
       border-radius: 10px;
-      padding: 10px 8px;
-      text-align: center;
-    }
-    .metric .m-label { font-size: 0.72rem; color: var(--muted); margin-bottom: 3px; }
-    .metric .m-val { font-size: 0.98rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-
-    .log-box {
-      background-color: var(--panel);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 12px;
-      height: 132px;
-      overflow-y: auto;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.78rem;
+      margin-top: 10px;
+      display: block;
+    }
+    .log {
+      margin-top: 10px;
+      font-size: 0.85rem;
       color: var(--muted);
+      min-height: 20px;
     }
-    .log-line {
-      display: flex;
-      justify-content: space-between;
-      padding: 3px 0;
-      border-bottom: 1px solid #131d33;
-    }
-    .log-line:last-child { border-bottom: none; }
-    .good { color: var(--good); }
-    .warn { color: var(--warn); }
-    .bad { color: var(--bad); }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="top-bar">
-      <h1>선착순 팬이벤트 지연 체크</h1>
-      <div id="liveClock" class="clock-pill">--:--:--.---</div>
-    </div>
-    <p class="sub">이벤트 오픈 직전 회선 반응 속도(RTT)와 흔들림(지터)을 모니터링합니다. 숫자가 낮고 일정할수록 유리합니다.</p>
-
-    <div class="controls">
-      <div>
-        <label for="targetSelect">대상 서버</label>
-        <select id="targetSelect">
-          <option value="https://fanevent-v2.weverse.io/">팬이벤트 서버 (fanevent-v2.weverse.io)</option>
-          <option value="https://weverse.io/favicon.ico">위버스 메인 (weverse.io)</option>
-          <option value="https://shop.weverse.io/">위버스 샵 (shop.weverse.io)</option>
-        </select>
+    <!-- 상단 타이틀 & 시계 -->
+    <div class="card">
+      <div class="status-row" style="margin-bottom: 4px;">
+        <h1>선착순 팬이벤트 지연 체크</h1>
+        <div class="clock" id="clock">00:00:00.0</div>
       </div>
-      <div>
-        <label for="intervalSelect">측정 간격</label>
-        <select id="intervalSelect">
-          <option value="500" selected>0.5초마다 (선착순 추천)</option>
-          <option value="1000">1.0초마다</option>
-          <option value="250">0.25초마다 (고빈도)</option>
-        </select>
-      </div>
+      <p class="sub">내 인터넷(Wi-Fi vs 데이터) 왕복 지연 측정 및 혼잡 신호등</p>
     </div>
 
-    <div class="btn-group">
-      <button id="startBtn">모니터링 시작</button>
-      <button id="stopBtn" disabled>중지</button>
-      <button id="resetBtn">초기화</button>
-    </div>
+    <!-- 실시간 모니터링 카드 -->
+    <div class="card">
+      <div class="status-row">
+        <div>
+          <div class="big-num" id="rttNow">- ms</div>
+          <div class="big-sub" id="rttSec">초 단위: - 초</div>
+        </div>
+        <span class="badge" id="statusBadge">대기 중</span>
+      </div>
 
-    <div class="hero-box">
-      <div>
-        <span id="nowRtt" class="rtt-display">--</span><span class="rtt-unit">ms</span>
-      </div>
-      <div id="verdictBadge" class="verdict">측정 대기 중</div>
-    </div>
+      <canvas id="chart" width="480" height="110"></canvas>
 
-    <div class="chart-box">
-      <div class="chart-header">
-        <span>최근 40회 지연 추이</span>
-        <span id="chartScale">기준: 0 ~ 200ms</span>
-      </div>
-      <canvas id="rttChart" width="500" height="84"></canvas>
-    </div>
-
-    <div class="metrics">
-      <div class="metric">
-        <div class="m-label">최소 (Min)</div>
-        <div id="minVal" class="m-val">--</div>
-      </div>
-      <div class="metric">
-        <div class="m-label">평균 (Avg)</div>
-        <div id="avgVal" class="m-val">--</div>
-      </div>
-      <div class="metric">
-        <div class="m-label">지터 (흔들림)</div>
-        <div id="jitterVal" class="m-val">--</div>
-      </div>
-      <div class="metric">
-        <div class="m-label">최대 (Max)</div>
-        <div id="maxVal" class="m-val">--</div>
+      <div class="btn-row">
+        <button id="toggleMonitorBtn">실시간 모니터링 시작</button>
+        <button class="secondary" id="resetBtn">기록 초기화</button>
       </div>
     </div>
 
-    <div id="logBox" class="log-box">
-      <div>오픈 1~2분 전부터 돌려두면 회선 상태나 와이파이·데이터 중 무엇이 나은지 비교하기 좋습니다.</div>
+    <!-- 신청하기 버튼 1회 비교 카드 -->
+    <div class="card">
+      <div style="font-weight: 700; margin-bottom: 8px;">Wi-Fi vs 데이터 비교 (신청하기 테스트)</div>
+
+      <div class="seg">
+        <button id="modeWifi" class="active">Wi-Fi</button>
+        <button id="modeData">모바일 데이터</button>
+      </div>
+
+      <button class="apply-btn" id="applyBtn">신청하기 (지연 측정)</button>
+
+      <label class="check-row">
+        <input type="checkbox" id="simSpike" />
+        가상 서버 폭주(1~8초 지연) 체감 모드 켜기
+      </label>
+
+      <div class="log" id="applyLog">버튼을 누르면 현재 회선의 지연 시간을 측정해 기록합니다.</div>
+
+      <div class="compare-grid">
+        <div class="mini-box">
+          <div class="mini-title">Wi-Fi 평균</div>
+          <div class="mini-val" id="wifiAvg">-</div>
+          <div class="sub" id="wifiCount">0회</div>
+        </div>
+        <div class="mini-box">
+          <div class="mini-title">데이터 평균</div>
+          <div class="mini-val" id="dataAvg">-</div>
+          <div class="sub" id="dataCount">0회</div>
+        </div>
+      </div>
     </div>
   </div>
 
   <script>
-    const liveClockEl = document.getElementById('liveClock');
-    const targetSelect = document.getElementById('targetSelect');
-    const intervalSelect = document.getElementById('intervalSelect');
-    const startBtn = document.getElementById('startBtn');
-    const stopBtn = document.getElementById('stopBtn');
-    const resetBtn = document.getElementById('resetBtn');
+    const TARGET_URL = "https://fanevent-v2.weverse.io/favicon.ico";
 
-    const nowRttEl = document.getElementById('nowRtt');
-    const verdictBadge = document.getElementById('verdictBadge');
-    const minValEl = document.getElementById('minVal');
-    const avgValEl = document.getElementById('avgVal');
-    const jitterValEl = document.getElementById('jitterVal');
-    const maxValEl = document.getElementById('maxVal');
-    const logBox = document.getElementById('logBox');
-    const chartScaleEl = document.getElementById('chartScale');
-
-    const canvas = document.getElementById('rttChart');
-    const ctx = canvas.getContext('2d');
-
-    let pollTimer = null;
-    let clockTimer = null;
-    let samples = [];
+    let monitorTimer = null;
     let history = [];
-    let firstLogCleared = false;
+    let currentMode = "wifi";
+    const records = { wifi: [], data: [] };
 
-    function updateClock() {
+    const clockEl = document.getElementById("clock");
+    const rttNowEl = document.getElementById("rttNow");
+    const rttSecEl = document.getElementById("rttSec");
+    const statusBadge = document.getElementById("statusBadge");
+    const toggleMonitorBtn = document.getElementById("toggleMonitorBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const applyBtn = document.getElementById("applyBtn");
+    const simSpikeEl = document.getElementById("simSpike");
+    const applyLogEl = document.getElementById("applyLog");
+    const modeWifiBtn = document.getElementById("modeWifi");
+    const modeDataBtn = document.getElementById("modeData");
+    const wifiAvgEl = document.getElementById("wifiAvg");
+    const wifiCountEl = document.getElementById("wifiCount");
+    const dataAvgEl = document.getElementById("dataAvg");
+    const dataCountEl = document.getElementById("dataCount");
+    const canvas = document.getElementById("chart");
+    const ctx = canvas.getContext("2d");
+
+    // 실시간 시계
+    setInterval(() => {
       const now = new Date();
-      const hh = String(now.getHours()).padStart(2, '0');
-      const mm = String(now.getMinutes()).padStart(2, '0');
-      const ss = String(now.getSeconds()).padStart(2, '0');
-      const ms = String(now.getMilliseconds()).padStart(3, '0');
-      liveClockEl.textContent = `${hh}:${mm}:${ss}.${ms}`;
-    }
+      const h = String(now.getHours()).padStart(2, "0");
+      const m = String(now.getMinutes()).padStart(2, "0");
+      const s = String(now.getSeconds()).padStart(2, "0");
+      const d = Math.floor(now.getMilliseconds() / 100);
+      clockEl.textContent = `${h}:${m}:${s}.${d}`;
+    }, 100);
 
-    function classifyRtt(ms) {
-      if (ms <= 45) return { text: '쾌적 · 선착순 양호', cls: 'good', color: '#22c55e' };
-      if (ms <= 100) return { text: '보통 · 주의 필요', cls: 'warn', color: '#eab308' };
-      return { text: '지연 높음 · 회선 점검 권장', cls: 'bad', color: '#f43f5e' };
-    }
-
-    function calcJitter(arr) {
-      if (arr.length < 2) return 0;
-      let diffSum = 0;
-      for (let i = 1; i < arr.length; i++) {
-        diffSum += Math.abs(arr[i] - arr[i - 1]);
+    // 실제 네트워크 왕복 시간(RTT) 측정
+    async function measureRTT() {
+      const start = performance.now();
+      try {
+        await fetch(`${TARGET_URL}?t=${Date.now()}`, {
+          mode: "no-cors",
+          cache: "no-store",
+        });
+      } catch (e) {
+        // 네트워크 차단/오류 시에도 걸린 시간 반환
       }
-      return Math.round(diffSum / (arr.length - 1));
+      return Math.round(performance.now() - start);
+    }
+
+    function updateStatusBadge(ms) {
+      statusBadge.className = "badge";
+      if (ms < 120) {
+        statusBadge.classList.add("green");
+        statusBadge.textContent = "쾌적";
+      } else if (ms < 400) {
+        statusBadge.classList.add("yellow");
+        statusBadge.textContent = "주의";
+      } else {
+        statusBadge.classList.add("red");
+        statusBadge.textContent = "지연 / 혼잡 의심";
+      }
     }
 
     function drawChart() {
-      const w = canvas.width;
-      const h = canvas.height;
-      ctx.clearRect(0, 0, w, h);
-
-      // 가로 기준선
-      ctx.strokeStyle = '#1e2b45';
-      ctx.lineWidth = 1;
-      [0.25, 0.5, 0.75].forEach((ratio) => {
-        const y = Math.round(h * ratio);
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(w, y);
-        ctx.stroke();
-      });
-
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (history.length < 2) return;
 
-      const maxObserved = Math.max(...history, 150);
-      const ceiling = Math.ceil(maxObserved / 50) * 50;
-      chartScaleEl.textContent = `기준: 0 ~ ${ceiling}ms`;
-
-      const maxPoints = 40;
-      const slice = history.slice(-maxPoints);
-      const stepX = w / (maxPoints - 1);
-
-      // 영역 채우기
-      const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, 'rgba(0, 229, 212, 0.28)');
-      grad.addColorStop(1, 'rgba(0, 229, 212, 0.0)');
+      const maxVal = Math.max(200, ...history) * 1.15;
+      const stepX = canvas.width / 29;
 
       ctx.beginPath();
-      slice.forEach((val, idx) => {
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.5;
+
+      history.forEach((val, idx) => {
         const x = idx * stepX;
-        const clamped = Math.min(val, ceiling);
-        const y = h - (clamped / ceiling) * (h - 10) - 5;
+        const y = canvas.height - (val / maxVal) * (canvas.height - 16) - 8;
         if (idx === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       });
-      const lastX = (slice.length - 1) * stepX;
-      ctx.lineTo(lastX, h);
-      ctx.lineTo(0, h);
-      ctx.closePath();
-      ctx.fillStyle = grad;
-      ctx.fill();
-
-      // 선 그리기
-      ctx.beginPath();
-      slice.forEach((val, idx) => {
-        const x = idx * stepX;
-        const clamped = Math.min(val, ceiling);
-        const y = h - (clamped / ceiling) * (h - 10) - 5;
-        if (idx === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.strokeStyle = '#00e5d4';
-      ctx.lineWidth = 2.2;
       ctx.stroke();
     }
 
-    function appendLog(timeText, rightHtml) {
-      if (!firstLogCleared) {
-        logBox.innerHTML = '';
-        firstLogCleared = true;
-      }
-      const div = document.createElement('div');
-      div.className = 'log-line';
-      div.innerHTML = `<span>${timeText}</span>${rightHtml}`;
-      logBox.prepend(div);
-      while (logBox.children.length > 80) {
-        logBox.removeChild(logBox.lastChild);
-      }
-    }
+    async function tick() {
+      const ms = await measureRTT();
+      rttNowEl.textContent = `${ms} ms`;
+      rttSecEl.textContent = `초 단위: ${(ms / 1000).toFixed(3)} 초`;
+      updateStatusBadge(ms);
 
-    async function probeOnce() {
-      const base = targetSelect.value;
-      const sep = base.includes('?') ? '&' : '?';
-      const url = `${base}${sep}_ts=${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      const t0 = performance.now();
-      const now = new Date();
-      const stamp = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}.${String(now.getMilliseconds()).padStart(3, '0')}`;
-
-      try {
-        await fetch(url, { mode: 'no-cors', cache: 'no-store' });
-        const rtt = Math.max(1, Math.round(performance.now() - t0));
-
-        history.push(rtt);
-        // 첫 1회는 초기 연결(DNS/TLS) 오버헤드가 섞일 수 있어 통계는 2회차부터 반영
-        if (history.length > 1) {
-          samples.push(rtt);
-        }
-
-        const info = classifyRtt(rtt);
-        nowRttEl.textContent = rtt;
-        nowRttEl.style.color = info.color;
-        verdictBadge.textContent = history.length === 1 ? `${info.text} (첫 연결 포함)` : info.text;
-        verdictBadge.style.color = info.color;
-
-        if (samples.length > 0) {
-          const min = Math.min(...samples);
-          const max = Math.max(...samples);
-          const avg = Math.round(samples.reduce((a, b) => a + b, 0) / samples.length);
-          const jitter = calcJitter(samples);
-
-          minValEl.textContent = `${min}ms`;
-          avgValEl.textContent = `${avg}ms`;
-          jitterValEl.textContent = `${jitter}ms`;
-          maxValEl.textContent = `${max}ms`;
-        }
-
-        drawChart();
-        appendLog(`[${stamp}]`, `<span class="${info.cls}">${rtt} ms</span>`);
-      } catch (err) {
-        appendLog(`[${stamp}]`, `<span class="bad">응답 실패</span>`);
-      }
-    }
-
-    function startMonitoring() {
-      const intervalMs = Number(intervalSelect.value);
-      startBtn.disabled = true;
-      stopBtn.disabled = false;
-      targetSelect.disabled = true;
-      intervalSelect.disabled = true;
-
-      probeOnce();
-      pollTimer = setInterval(probeOnce, intervalMs);
-    }
-
-    function stopMonitoring() {
-      if (pollTimer) {
-        clearInterval(pollTimer);
-        pollTimer = null;
-      }
-      startBtn.disabled = false;
-      stopBtn.disabled = true;
-      targetSelect.disabled = false;
-      intervalSelect.disabled = false;
-      verdictBadge.textContent = '일시 정지됨';
-      verdictBadge.style.color = '#94a3b8';
-    }
-
-    function resetAll() {
-      stopMonitoring();
-      samples = [];
-      history = [];
-      firstLogCleared = false;
-      nowRttEl.textContent = '--';
-      nowRttEl.style.color = '#f8fafc';
-      verdictBadge.textContent = '측정 대기 중';
-      verdictBadge.style.color = '#94a3b8';
-      minValEl.textContent = '--';
-      avgValEl.textContent = '--';
-      jitterValEl.textContent = '--';
-      maxValEl.textContent = '--';
-      chartScaleEl.textContent = '기준: 0 ~ 200ms';
-      logBox.innerHTML = '<div>초기화되었습니다. 모니터링 시작을 눌러주세요.</div>';
+      history.push(ms);
+      if (history.length > 30) history.shift();
       drawChart();
     }
 
-    startBtn.addEventListener('click', startMonitoring);
-    stopBtn.addEventListener('click', stopMonitoring);
-    resetBtn.addEventListener('click', resetAll);
+    toggleMonitorBtn.addEventListener("click", () => {
+      if (monitorTimer) {
+        clearInterval(monitorTimer);
+        monitorTimer = null;
+        toggleMonitorBtn.textContent = "실시간 모니터링 시작";
+      } else {
+        tick();
+        monitorTimer = setInterval(tick, 1000);
+        toggleMonitorBtn.textContent = "모니터링 중지";
+      }
+    });
 
-    updateClock();
-    clockTimer = setInterval(updateClock, 50);
-    drawChart();
+    resetBtn.addEventListener("click", () => {
+      history = [];
+      records.wifi = [];
+      records.data = [];
+      rttNowEl.textContent = "- ms";
+      rttSecEl.textContent = "초 단위: - 초";
+      statusBadge.className = "badge";
+      statusBadge.textContent = "대기 중";
+      applyLogEl.textContent = "기록이 초기화되었습니다.";
+      updateCompareUI();
+      drawChart();
+    });
+
+    modeWifiBtn.addEventListener("click", () => {
+      currentMode = "wifi";
+      modeWifiBtn.classList.add("active");
+      modeDataBtn.classList.remove("active");
+    });
+
+    modeDataBtn.addEventListener("click", () => {
+      currentMode = "data";
+      modeDataBtn.classList.add("active");
+      modeWifiBtn.classList.remove("active");
+    });
+
+    function updateCompareUI() {
+      const calc = (arr) => {
+        if (arr.length === 0) return "-";
+        const avg = arr.reduce((a, b) => a + b, 0) / arr.length;
+        return `${(avg / 1000).toFixed(3)}초 (${Math.round(avg)}ms)`;
+      };
+      wifiAvgEl.textContent = calc(records.wifi);
+      wifiCountEl.textContent = `${records.wifi.length}회`;
+      dataAvgEl.textContent = calc(records.data);
+      dataCountEl.textContent = `${records.data.length}회`;
+    }
+
+    applyBtn.addEventListener("click", async () => {
+      applyBtn.disabled = true;
+      applyBtn.textContent = "요청 전송 중...";
+      applyLogEl.textContent = "서버 응답을 기다리는 중...";
+
+      const netMs = await measureRTT();
+      let spikeMs = 0;
+
+      if (simSpikeEl.checked) {
+        // 1초 ~ 8초 사이 가상 서버 대기 지연
+        spikeMs = Math.floor(1000 + Math.random() * 7000);
+        await new Promise((r) => setTimeout(r, spikeMs));
+      }
+
+      const totalMs = netMs + spikeMs;
+      records[currentMode].push(totalMs);
+      updateCompareUI();
+
+      const label = currentMode === "wifi" ? "Wi-Fi" : "데이터";
+      if (spikeMs > 0) {
+        applyLogEl.textContent = `[${label}] 총 ${(totalMs / 1000).toFixed(2)}초 (네트워크 ${netMs}ms + 가상 서버지연 ${(spikeMs / 1000).toFixed(2)}초)`;
+      } else {
+        applyLogEl.textContent = `[${label}] 실제 네트워크 지연: ${(netMs / 1000).toFixed(3)}초 (${netMs}ms)`;
+      }
+
+      rttNowEl.textContent = `${totalMs} ms`;
+      rttSecEl.textContent = `초 단위: ${(totalMs / 1000).toFixed(3)} 초`;
+      updateStatusBadge(totalMs);
+
+      applyBtn.disabled = false;
+      applyBtn.textContent = "신청하기 (지연 측정)";
+    });
   </script>
 </body>
 </html>
